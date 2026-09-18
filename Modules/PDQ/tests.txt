@@ -1,0 +1,56 @@
+Just some tests ran while building this to verify functionality. You don't necessarily need to repeat these, but they're good for future reference. 
+Generally best to run tests from a totally fresh powershell session. Get one by running:
+
+pwsh -NoProfile
+
+
+
+Now the sqlite connection for this module required some dll's located in the lib directory. To do this I ran some commands from $HOME. 
+
+mkdir -p temp
+cd temp
+dotnet new console -o sqlite-grab
+cd sqlite-grab
+dotnet add package Microsoft.Data.Sqlite
+dotnet publish -r win-x64 --self-contained false
+
+After running these the required dll's are located at ~/bin/release/net10.0/win-x64/publish/ and inside this folder you'll see more than the required dll's. Anything titled with the name of the dotnet project (sqlite-grab in this case) is not needed. Just the other dll's. Really, this was just a slick way to collect the dll's from the Microsoft.Data.Sqlite package that's required to make connections to a sqlite db. 
+
+
+
+
+The follwing tests confirm that the PDQClient can be generated appropriately and functions. This proves that the above dll's are doing what we need them to do. From a fresh powershell session in the directory above the module root:
+
+1. Import-Module .\PDQ\PDQ.psd1 -Force
+	Loands the module into the environment. Success returns nothing. 
+
+2. [Microsoft.Data.Sqlite.SqliteConnection]
+	Generates a description of a Sqlite connection object. Should see the object descripton in line. 
+
+3. & (Get-Module PDQ) { [PDQClient] }
+	Generates a description of a PDQClient object. The PDQClient object has a method that depends on the Sqlite connection object.  
+
+4. $c = & (Get-Module PDQ) { [PDQClient]::new() }
+   $c
+	Instantiates the PDQClient object. After the second command you'll get output showing the properties of the object. Basically testing to see the constructor is working properly. 
+
+5. $c.Snapshot()
+   $c
+	Using the snapshot method (which creates a local version of the DB and opens a connection). Then output the object to see changed property. 
+
+8. $c.Query('SELECT * FROM Computers LIMIT 5;')
+9. $c.Query('SELECT Name FROM Computers WHERE Name LIKE @pattern;', @{ pattern = '%W%' })
+	Shows that the parameterized query method works. Provides interface to pass variables into a query. 
+
+10. $c.Connection
+11. $c.Close()
+12. $c.Connection
+	First connection command will output info about the establish client connection to the locally copied db. Second closes that connection. Third confirms it is closed. 
+
+13. $c.Query('SELECT Name FROM Computers WHERE Name LIKE @pattern;', @{ pattern = '%W%' })
+14. $c.Connection
+15. $c
+	The connection was reopened when we ran $c.Query - actually it re-snapshotted the db, then opened the connection. 
+
+
+
